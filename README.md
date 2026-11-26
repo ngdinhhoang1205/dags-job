@@ -1,6 +1,6 @@
 # jobs-run
 
-Airflow (Python 3.11, LocalExecutor) running in Docker, with a separate Postgres database for
+Airflow 3.4 (Python 3.11, LocalExecutor) running in Docker, with a separate Postgres database for
 business/application data and pgAdmin for browsing both databases. The DAGs populate the business
 database that feeds the **World Economy Monitor** Power BI report (`powerbi/World Economy
 Monitor.pbip`) — see [Data Sources](#data-sources) and [Power BI Report](#power-bi-report) below.
@@ -46,7 +46,8 @@ Monitor.pbip`) — see [Data Sources](#data-sources) and [Power BI Report](#powe
 |---|---|---|
 | `AIRFLOW_UID` | Host UID Airflow's containers run as. Leave at `50000` unless you know you need otherwise. | — |
 | `AIRFLOW_FERNET_KEY` | Encrypts Connection passwords in Airflow's metadata DB. Blank is fine for local dev. | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-| `AIRFLOW_WEBSERVER_SECRET_KEY` | Signs Airflow's session cookies. | Any random string; change before non-local use. |
+| `AIRFLOW_WEBSERVER_SECRET_KEY` | Signs Airflow's UI session cookies (`[api] secret_key`; the name predates Airflow 3). | Any random string; change before non-local use. |
+| `AIRFLOW_JWT_SECRET` | Signs the tokens running tasks use to report back to the API server. | Any random string; change before non-local use. |
 | `_AIRFLOW_WWW_USER_USERNAME` / `_AIRFLOW_WWW_USER_PASSWORD` | Airflow UI admin login, created on first `docker compose up`. | Pick your own. |
 | `BUSINESS_POSTGRES_USER` / `_PASSWORD` / `_DB` / `_PORT` | Credentials and host port for the business Postgres instance. | Pick your own. |
 | `PGADMIN_DEFAULT_EMAIL` / `_PASSWORD` / `_PORT` | pgAdmin's own login and host port. | Pick your own. |
