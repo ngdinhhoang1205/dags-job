@@ -198,6 +198,61 @@ services:
         condition: service_healthy
     restart: always
 
+  # Apache Superset, for trying it next to the Power BI report. Charts the business DB
+  # (raw tables + dbt_dev marts); its own metadata lives in a `superset` DB on `postgres`.
+  superset-init:
+    build: ./superset
+    environment: &superset-env
+      SUPERSET_SECRET_KEY: "${SUPERSET_SECRET_KEY:?set SUPERSET_SECRET_KEY in .env}"
+      SUPERSET_DATABASE_URI: postgresql+psycopg2://airflow:airflow@postgres:5432/superset
+      BUSINESS_DATABASE_URI: "postgresql+psycopg2://${BUSINESS_POSTGRES_USER:-business}:${BUSINESS_POSTGRES_PASSWORD:-business}@postgres-business:5432/${BUSINESS_POSTGRES_DB:-business}"
+    volumes: &superset-volumes
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        # The postgres volume predates Superset, so create its DB here rather than via initdb.
+        python -c "
+        import psycopg2
+        c = psycopg2.connect(host='postgres', user='airflow', password='airflow', dbname='airflow')
+        c.autocommit = True
+        cur = c.cursor()
+        cur.execute(\"select 1 from pg_database where datname = 'superset'\")
+        cur.fetchone() or cur.execute('create database superset')
+        "
+        superset db upgrade
+        superset fab create-admin \
+          --username "${SUPERSET_ADMIN_USERNAME:-admin}" \
+          --password "${SUPERSET_ADMIN_PASSWORD:-admin}" \
+          --firstname Admin --lastname User --email admin@example.com \
+          || true
+        superset init
+        superset set-database-uri --database_name "Business DB" --uri "$${BUSINESS_DATABASE_URI}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-business:
+        condition: service_healthy
+
+  superset:
+    build: ./superset
+    environment: *superset-env
+    volumes: *superset-volumes
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8088/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+    restart: always
+
 volumes:
   postgres-db-volume:
   postgres-business-db-volume:

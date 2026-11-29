@@ -34,6 +34,34 @@ spine as (
     cross join years y
 ),
 
+cpi_annual as (
+    select
+        c.country_code,
+        c.year,
+        c.cpi,
+        c.cpi / nullif(py.cpi, 0) - 1 as cpi_yoy
+    from {{ ref('stg_cpi_data') }} c
+    left join {{ ref('stg_cpi_data') }} py
+        on py.country_code = c.country_code
+       and py.year = c.year - 1
+),
+
+gdp_annual as (
+    select
+        g.country_code,
+        g.year,
+        g.gdp_local_currency,
+        g.gdp_usd,
+        -- Nominal growth. Local currency is free of exchange-rate swings; the USD version
+        -- also moves when the currency does, but compares across countries.
+        g.gdp_local_currency / nullif(py.gdp_local_currency, 0) - 1 as gdp_yoy,
+        g.gdp_usd / nullif(py.gdp_usd, 0) - 1                       as gdp_usd_yoy
+    from {{ ref('stg_gdp_data') }} g
+    left join {{ ref('stg_gdp_data') }} py
+        on py.country_code = g.country_code
+       and py.year = g.year - 1
+),
+
 flat as (
     select
         spine.country_code,
@@ -41,8 +69,11 @@ flat as (
         spine.continent,
         spine.year,
         cpi.cpi,
+        cpi.cpi_yoy,
         gdp.gdp_local_currency,
         gdp.gdp_usd,
+        gdp.gdp_yoy,
+        gdp.gdp_usd_yoy,
         fx.exchange_rate_usd,
         policy.policy_rate,
         ipi.industrial_production_index,
@@ -55,9 +86,9 @@ flat as (
         svc_exports.services_exports_usd,
         svc_imports.services_imports_usd
     from spine
-    left join {{ ref('stg_cpi_data') }} cpi
+    left join cpi_annual cpi
         on spine.country_code = cpi.country_code and spine.year = cpi.year
-    left join {{ ref('stg_gdp_data') }} gdp
+    left join gdp_annual gdp
         on spine.country_code = gdp.country_code and spine.year = gdp.year
     left join {{ ref('stg_exchange_rate') }} fx
         on spine.country_code = fx.country_code and spine.year = fx.year

@@ -38,6 +38,7 @@ Monitor.pbip`) — see [Data Sources](#data-sources) and [Power BI Report](#powe
    | Airflow UI | http://localhost:8080 | `_AIRFLOW_WWW_USER_USERNAME` / `_AIRFLOW_WWW_USER_PASSWORD` from `.env` (default `airflow` / `airflow`) |
    | pgAdmin | http://localhost:5050 | `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` from `.env` (default `admin@example.com` / `admin`). Both Postgres servers are pre-registered — DB password on first connect is `airflow`/`airflow` or `business`/`business` by default. |
    | Business Postgres | `localhost:5433` (host) / `postgres-business:5432` (from other containers) | `BUSINESS_POSTGRES_*` from `.env` |
+   | Superset | http://localhost:8088 | `SUPERSET_ADMIN_USERNAME` / `SUPERSET_ADMIN_PASSWORD` from `.env` (default `admin` / `admin`). The business DB is pre-registered as **Business DB** (raw tables in `public`, dbt marts in `dbt_dev`). |
    | dbt-api | http://localhost:8001 (this machine only) / `http://dbt-api:8000` (from other containers) | `X-API-Key: <DBT_API_KEY>` header on `POST /run` |
 
 ## Environment variables
@@ -51,6 +52,8 @@ Monitor.pbip`) — see [Data Sources](#data-sources) and [Power BI Report](#powe
 | `_AIRFLOW_WWW_USER_USERNAME` / `_AIRFLOW_WWW_USER_PASSWORD` | Airflow UI admin login, created on first `docker compose up`. | Pick your own. |
 | `BUSINESS_POSTGRES_USER` / `_PASSWORD` / `_DB` / `_PORT` | Credentials and host port for the business Postgres instance. | Pick your own. |
 | `PGADMIN_DEFAULT_EMAIL` / `_PASSWORD` / `_PORT` | pgAdmin's own login and host port. | Pick your own. |
+| `SUPERSET_SECRET_KEY` | **Required.** Signs Superset sessions and encrypts its saved DB passwords; changing it later breaks saved connections. | `python -c "import secrets; print(secrets.token_urlsafe(42))"` |
+| `SUPERSET_ADMIN_USERNAME` / `_PASSWORD` / `SUPERSET_PORT` | Superset admin login (created on first run) and host port. | Pick your own. |
 | `IMF_API_KEY` | Required by `dags/utils.py`'s `fetch_imf_api()` and everything built on it (`fetch_ipi`, `fetch_policy_rate`, `fetch_weo`, `fetch_bop_services`, `fetch_imts`) — DAGs that call those (`ipi_data`, `cb_policy_rate_data`, `population_data`, `merchandise_imports_data`, `merchandise_exports_data`, `trade_in_services_data`) fail without it. Not needed for DAGs that only use DBnomics (`fetch_series` / `fetch_imf_data` / `fetch_imf_bulk`), e.g. `fetch_exchange_rate`, `gdp_data`, `cpi_data`, `unemployment_data`, `retail_sales_data`, `global_manufacturing_pmi_data`, `country_mapping`. | Register for a free key at https://portal.api.imf.org/ |
 | `DBT_API_KEY` | Shared secret: `dbt_jobs_analytics` sends it as the `X-API-Key` header and the `dbt-api` service checks it. Both read it from this `.env`. | `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DBT_API_PORT` | Host port `dbt-api` is published on (127.0.0.1 only), for manual `curl` calls. | Default `8001`. |
